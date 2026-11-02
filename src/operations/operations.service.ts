@@ -1,33 +1,40 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import { CreateOperationDto } from './dto/create-operation.dto';
-import { UpdateOperationDto } from './dto/update-operation.dto';
+import { ClientKafka } from '@nestjs/microservices';
+import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
-export class OperationsService {
-  private readonly operations: CreateOperationDto[] = [];
+export class OperationsService implements OnModuleInit {
+  constructor(
+    @Inject('CRDT_SERVICE')
+    private readonly kafka: ClientKafka,
+    private readonly prisma: PrismaService
+  ) { }
 
-  create(createOperationDto: CreateOperationDto) {
-    const newOperation = {
-      ...createOperationDto,
-      id: Date.now().toString(), // Simple string ID
-    };
-    this.operations.push(newOperation);
-    return newOperation;
+  async onModuleInit() {
+    await this.kafka.connect();
   }
 
-  findAll() {
-    return this.operations;
+  enqueueOperation(createOperationDto: CreateOperationDto) {
+    this.kafka.emit('crdt.operation.created', { key: "dewibfgjioewrjukbfgvdjwcvb", value: createOperationDto });
+    return { msg: 'operation created' };
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} operation`;
+  async applyOperation(createOperationDto: CreateOperationDto) {
+    const exists = await this.prisma.operation.findUnique({
+      where: {
+        id: createOperationDto?.id ?? "123"
+      }
+    })
+    if (!exists) {
+      // await this.prisma.operation.create({
+      //   data: createOperationDto
+      // })
+      console.log(true)
+      return true
+    }
+    console.log(false)
+    return false
   }
 
-  update(id: number, updateOperationDto: UpdateOperationDto) {
-    return `This action updates a #${id} operation`;
-  }
-
-  remove(id: number) {
-    return `This action removes a #${id} operation`;
-  }
 }

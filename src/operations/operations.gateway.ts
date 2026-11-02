@@ -1,8 +1,7 @@
-import { WebSocketGateway, SubscribeMessage, MessageBody, ConnectedSocket, OnGatewayConnection, OnGatewayDisconnect } from '@nestjs/websockets';
-import { OperationsService } from './operations.service';
-import { CreateOperationDto } from './dto/create-operation.dto';
-import { UpdateOperationDto } from './dto/update-operation.dto';
+import { ConnectedSocket, MessageBody, OnGatewayConnection, OnGatewayDisconnect, SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
 import { Socket } from 'socket.io';
+import { CreateOperationDto } from './dto/create-operation.dto';
+import { OperationsService } from './operations.service';
 
 @WebSocketGateway({
   namespace: "operations",
@@ -45,29 +44,9 @@ export class OperationsGateway implements OnGatewayConnection, OnGatewayDisconne
     @MessageBody() createOperationDto: CreateOperationDto,
     @ConnectedSocket() client: Socket,
   ) {
-    const newOp = this.operationsService.create(createOperationDto);
+    const newOp = this.operationsService.enqueueOperation(createOperationDto);
     client.broadcast.emit('operationCreated', createOperationDto);
-    console.log(createOperationDto)
+    // console.log(createOperationDto)
     return newOp;
-  }
-
-  @SubscribeMessage('findAllOperations')
-  findAll() {
-    return this.operationsService.findAll();
-  }
-
-  @SubscribeMessage('findOneOperation')
-  findOne(@MessageBody() id: number) {
-    return this.operationsService.findOne(id);
-  }
-
-  @SubscribeMessage('updateOperation')
-  update(@MessageBody() updateOperationDto: UpdateOperationDto) {
-    return this.operationsService.update(updateOperationDto.id, updateOperationDto);
-  }
-
-  @SubscribeMessage('removeOperation')
-  remove(@MessageBody() id: number) {
-    return this.operationsService.remove(id);
   }
 }
