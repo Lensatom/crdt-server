@@ -2,6 +2,7 @@ import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import { CreateOperationDto } from './dto/create-operation.dto';
 import { ClientKafka } from '@nestjs/microservices';
 import { PrismaService } from '../prisma/prisma.service';
+import { Prisma } from 'generated/prisma/client';
 
 @Injectable()
 export class OperationsService implements OnModuleInit {
@@ -16,25 +17,97 @@ export class OperationsService implements OnModuleInit {
   }
 
   enqueueOperation(createOperationDto: CreateOperationDto) {
-    this.kafka.emit('crdt.operation.created', { key: "dewibfgjioewrjukbfgvdjwcvb", value: createOperationDto });
+    const defaultKey = "public"
+    this.kafka.emit('crdt.operation.created', { key: defaultKey, value: createOperationDto });
     return { msg: 'operation created' };
   }
 
   async applyOperation(createOperationDto: CreateOperationDto) {
-    const exists = await this.prisma.operation.findUnique({
-      where: {
-        id: createOperationDto?.id ?? "123"
+
+    createOperationDto.operations.forEach(async ({ type, orderKey, start, value, metadata }) => {
+      const node = await this.prisma.operation.findFirst({
+        where: {
+          orderKey
+        }
+      })
+
+      console.log("Found node", node)
+
+      if (type === "insert") {
+        if (!node) {
+          await this.prisma.operation.create({
+            data: {
+              orderKey: orderKey,
+              content: value,
+              documentId: "public"
+            }
+          })
+        } else {
+          const newValue = node.content + value
+          await this.prisma.operation.update({
+            where: {
+              id: node.id
+            },
+            data: {
+              content: newValue
+            }
+          })
+        }
+      } else if (type === "insert-between") {
+        if (!node) throw new Error(`Node not found for order key: ${orderKey}`)
+
+        const valueBeforeEditPoint = node.content.slice(0, start)
+        const valueAfterEditPoint = node.content.slice(start, node.content.length)
+
+        await this.prisma.operation.update({
+          where: {
+            id: node.id
+          },
+          data: {
+            content: valueBeforeEditPoint
+          }
+        })
+        await this.prisma.operation.create({
+          data: {
+            orderKey: metadata?.firstNodeOrderKey as string,
+            content: value,
+            documentId: "public"
+          }
+        })
+        await this.prisma.operation.create({
+          data: {
+            orderKey: metadata?.secondNodeOrderKey as string,
+            content: valueAfterEditPoint,
+            documentId: "public"
+          }
+        })
+      } else if (type === "delete") {
+        if (!node) throw new Error(`Node not found for order key: ${orderKey}`)
+
+        const startPoint = Math.min(start, metadata?.end as number)
+        const endPoint = Math.max(start, metadata?.end as number)
+        const currentNodeValue = node.content.slice(0, startPoint + 1)
+        const secondNodeValue = node.content.slice(endPoint)
+
+        await this.prisma.operation.update({
+          where: {
+            id: node.id
+          },
+          data: {
+            content: currentNodeValue
+          }
+        })
+
+        if (secondNodeValue) {
+          await this.prisma.operation.create({
+            data: {
+              orderKey: metadata?.secondOrderKey as string,
+              content: secondNodeValue,
+              documentId: "public"
+            }
+          })
+        }
       }
     })
-    if (!exists) {
-      // await this.prisma.operation.create({
-      //   data: createOperationDto
-      // })
-      console.log(true)
-      return true
-    }
-    console.log(false)
-    return false
   }
-
 }

@@ -1,4 +1,4 @@
-import { Controller } from '@nestjs/common';
+import { Controller, Get, Param } from '@nestjs/common';
 import { EventPattern, Payload } from '@nestjs/microservices';
 import { CreateOperationDto } from './dto/create-operation.dto';
 import { OperationsService } from './operations.service';

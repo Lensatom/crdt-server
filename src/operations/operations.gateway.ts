@@ -46,7 +46,7 @@ export class OperationsGateway implements OnGatewayConnection, OnGatewayDisconne
   ) {
     const newOp = this.operationsService.enqueueOperation(createOperationDto);
     client.broadcast.emit('operationCreated', createOperationDto);
-    // console.log(createOperationDto)
+    console.log("new breadcast received")
     return newOp;
   }
 }

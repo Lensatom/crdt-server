@@ -1,11 +1,14 @@
 import { UUID } from "crypto";
 
 export class CreateOperationDto {
-  id?: UUID;
   userBuffer: string;
-  orderKey: string;
-  start: number;
-  end: number;
-  value: string;
-  createdAt: Date;
+  operations: {
+    id?: UUID;
+    type: string;
+    orderKey: string;
+    start: number;
+    value: string;
+    metadata?: Record<string, unknown>
+    createdAt: Date;
+  }[]
 }
