@@ -18,8 +18,13 @@ export class DocumentService {
   async findOne(id: string) {
     return this.prisma.operation.findMany({
       where: {
-        documentId: id
-      }
+        documentId: id,
+      },
+      orderBy: [
+        {
+          orderKey: 'asc'
+        }
+      ]
     })
   }
 
