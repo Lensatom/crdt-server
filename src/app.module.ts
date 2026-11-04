@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { DocumentModule } from './document/document.module';
+import { DocumentsModule } from './documents/documents.module';
 import { OperationsModule } from './operations/operations.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -9,7 +9,7 @@ import { PrismaModule } from './prisma/prisma.module';
   controllers: [AppController],
   providers: [AppService],
   imports: [
-    DocumentModule,
+    DocumentsModule,
     OperationsModule,
     PrismaModule,
   ],

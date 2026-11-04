@@ -4,7 +4,7 @@ import { UpdateDocumentDto } from './dto/update-document.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
-export class DocumentService {
+export class DocumentsService {
   constructor(private readonly prisma: PrismaService) { }
 
   create(createDocumentDto: CreateDocumentDto) {
