@@ -10,31 +10,35 @@ import { OperationsService } from './operations.service';
   }
 })
 export class OperationsGateway implements OnGatewayConnection, OnGatewayDisconnect {
-  documents: Record<string, { clients: string[], count: number }> = {
-    a: { clients: [], count: 0 }
-  };
+  documents: Record<string, { clients: string[], count: number }> = {};
 
   constructor(private readonly operationsService: OperationsService) { }
 
   handleConnection(client: Socket, ...args: any[]) {
-    this.documents['a'].clients.push(client.id);
+    const documentId = client.handshake.auth.documentId
+    if (!this.documents[documentId]) {
+      this.documents[documentId] = { clients: [], count: 0 }
+    }
+    this.documents[documentId].clients.push(client.id);
+    this.documents[documentId].count++;
+    console.log(this.documents)
   }
 
   handleDisconnect(client: Socket) {
-    const index = this.documents['a'].clients.indexOf(client.id);
-    if (index !== -1) {
-      this.documents['a'].clients.splice(index, 1);
+    const documentId = client.handshake.auth.documentId
+    const index = this.documents[documentId].clients.indexOf(client.id);
+    this.documents[documentId].clients.splice(index, 1);
+    if (this.documents[documentId].clients.length === 0) {
+      delete this.documents[documentId];
     }
-    if (this.documents["a"].clients.length === 0) {
-      this.documents['a'].count = 0;
-    }
+    console.log(this.documents)
   }
 
   @SubscribeMessage('getUserBuffer')
   getUserBuffer(@ConnectedSocket() client: Socket) {
+    const documentId = client.handshake.auth.documentId
     const placeholders = "0000"
-    this.documents['a'].count++;
-    const currentCount = `${this.documents['a'].count}`
+    const currentCount = `${this.documents[documentId].count}`
     const userBuffer = `${placeholders.slice(0, 4 - currentCount.length)}${currentCount}`;
     return { userBuffer };
   }

@@ -7,13 +7,17 @@ import { PrismaService } from 'src/prisma/prisma.service';
 export class DocumentService {
   constructor(private readonly prisma: PrismaService) { }
 
-  // create(createDocumentDto: CreateDocumentDto) {
-  //   return 'This action adds a new document';
-  // }
+  create(createDocumentDto: CreateDocumentDto) {
+    return this.prisma.document.create({
+      data: {
+        name: createDocumentDto.name,
+      }
+    })
+  }
 
-  // findAll() {
-  //   return `This action returns all document`;
-  // }
+  findAll() {
+    return this.prisma.document.findMany()
+  }
 
   async findOne(id: string) {
     return this.prisma.operation.findMany({
@@ -28,9 +32,25 @@ export class DocumentService {
     })
   }
 
-  // update(id: number, updateDocumentDto: UpdateDocumentDto) {
-  //   return `This action updates a #${id} document`;
-  // }
+  update(id: string, updateDocumentDto: UpdateDocumentDto) {
+    const document = this.prisma.document.findUnique({
+      where: {
+        id: id,
+      }
+    })
+    if (!document) {
+      throw new Error('Document not found');
+    }
+    this.prisma.document.update({
+      where: {
+        id: id,
+      },
+      data: {
+        name: updateDocumentDto.name,
+      }
+    })
+    return document;
+  }
 
   // remove(id: number) {
   //   return `This action removes a #${id} document`;
