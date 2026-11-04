@@ -28,8 +28,7 @@ export class OperationsService implements OnModuleInit {
   }
 
   enqueueOperation(createOperationDto: CreateOperationDto) {
-    const defaultKey = "public"
-    this.kafka.emit('crdt.operation.created', { key: defaultKey, value: createOperationDto });
+    this.kafka.emit('crdt.operation.created', { key: createOperationDto.documentId, value: createOperationDto });
     return { msg: 'operation created' };
   }
 
@@ -37,7 +36,8 @@ export class OperationsService implements OnModuleInit {
     createOperationDto.operations.forEach(async ({ type, orderKey, start, value, metadata }) => {
       const node = await this.prisma.operation.findFirst({
         where: {
-          orderKey
+          orderKey,
+          documentId: createOperationDto.documentId
         }
       })
 
@@ -49,7 +49,7 @@ export class OperationsService implements OnModuleInit {
             data: {
               orderKey: orderKey,
               content: value,
-              documentId: "public"
+              documentId: createOperationDto.documentId
             }
           })
         } else {
@@ -81,14 +81,14 @@ export class OperationsService implements OnModuleInit {
           data: {
             orderKey: metadata?.firstNodeOrderKey as string,
             content: value,
-            documentId: "public"
+            documentId: createOperationDto.documentId
           }
         })
         await this.prisma.operation.create({
           data: {
             orderKey: metadata?.secondNodeOrderKey as string,
             content: valueAfterEditPoint,
-            documentId: "public"
+            documentId: createOperationDto.documentId
           }
         })
       } else if (type === "delete") {
@@ -113,7 +113,7 @@ export class OperationsService implements OnModuleInit {
             data: {
               orderKey: metadata?.secondOrderKey as string,
               content: secondNodeValue,
-              documentId: "public"
+              documentId: createOperationDto.documentId
             }
           })
         }
