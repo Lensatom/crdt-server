@@ -16,6 +16,17 @@ export class OperationsService implements OnModuleInit {
     await this.kafka.connect();
   }
 
+  async findManyByDocumentId(documentId: string) {
+    return this.prisma.operation.findMany({
+      where: {
+        documentId
+      },
+      orderBy: {
+        orderKey: 'asc'
+      }
+    })
+  }
+
   enqueueOperation(createOperationDto: CreateOperationDto) {
     const defaultKey = "public"
     this.kafka.emit('crdt.operation.created', { key: defaultKey, value: createOperationDto });
@@ -23,7 +34,6 @@ export class OperationsService implements OnModuleInit {
   }
 
   async applyOperation(createOperationDto: CreateOperationDto) {
-
     createOperationDto.operations.forEach(async ({ type, orderKey, start, value, metadata }) => {
       const node = await this.prisma.operation.findFirst({
         where: {

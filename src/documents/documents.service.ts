@@ -20,28 +20,23 @@ export class DocumentsService {
   }
 
   async findOne(id: string) {
-    return this.prisma.operation.findMany({
+    return this.prisma.document.findUnique({
       where: {
-        documentId: id,
-      },
-      orderBy: [
-        {
-          orderKey: 'asc'
-        }
-      ]
+        id
+      }
     })
   }
 
-  update(id: string, updateDocumentDto: UpdateDocumentDto) {
+  async update(id: string, updateDocumentDto: UpdateDocumentDto) {
     const document = this.prisma.document.findUnique({
       where: {
         id: id,
       }
     })
     if (!document) {
-      throw new Error('Document not found');
+      return null;
     }
-    this.prisma.document.update({
+    await this.prisma.document.update({
       where: {
         id: id,
       },

@@ -14,4 +14,9 @@ export class OperationsController {
     console.log("operation consumed", operation)
     this.operationsService.applyOperation(operation)
   }
+
+  @Get("/:documentId")
+  async findManyByDocumentId(@Param() params: { documentId: string }) {
+    return await this.operationsService.findManyByDocumentId(params.documentId)
+  }
 }
