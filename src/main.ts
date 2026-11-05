@@ -4,6 +4,7 @@ import { AppModule } from './app.module';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
+import { corsOrigins, kafkaClientConfig } from './config/env';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -11,9 +12,7 @@ async function bootstrap() {
   app.connectMicroservice<MicroserviceOptions>({
     transport: Transport.KAFKA,
     options: {
-      client: {
-        brokers: ['localhost:9092'],
-      },
+      client: kafkaClientConfig(),
       consumer: {
         groupId: 'crdt-consumer',
       },
@@ -26,7 +25,7 @@ async function bootstrap() {
   await app.startAllMicroservices();
 
   app.enableCors({
-    origin: '*',
+    origin: corsOrigins(),
   });
   await app.listen(process.env.PORT ?? 4000);
 }

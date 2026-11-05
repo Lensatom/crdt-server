@@ -3,6 +3,7 @@ import { ClientsModule, Transport } from '@nestjs/microservices';
 import { OperationsService } from './operations.service';
 import { OperationsGateway } from './operations.gateway';
 import { OperationsController } from './operations.controller';
+import { kafkaClientConfig } from '../config/env';
 
 @Module({
   imports: [
@@ -11,10 +12,7 @@ import { OperationsController } from './operations.controller';
         name: 'CRDT_SERVICE',
         transport: Transport.KAFKA,
         options: {
-          client: {
-            clientId: 'crdt-server-1',
-            brokers: ['localhost:9092'],
-          },
+          client: kafkaClientConfig('crdt-server-1'),
           consumer: {
             groupId: 'crdt-group-1',
           },
