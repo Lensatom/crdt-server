@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -30,42 +30,40 @@ export class DocumentsService {
   async findDocumentById(id: string) {
     const document = await this.prisma.document.findUnique({
       where: {
-        id
-      }
-    })
+        id,
+      },
+    });
     if (!document) {
-      return null;
+      throw new NotFoundException(`Document ${id} not found`);
     }
-    document.lastVisitedAt = new Date();
     await this.prisma.document.update({
       where: {
-        id: id,
+        id,
       },
       data: {
-        lastVisitedAt: document.lastVisitedAt,
-      }
-    })
-    return document;
+        lastVisitedAt: new Date(),
+      },
+    });
+
   }
 
   async updateDocumentById(id: string, updateDocumentDto: UpdateDocumentDto) {
-    const document = this.prisma.document.findUnique({
+    const document = await this.prisma.document.findUnique({
       where: {
-        id: id,
-      }
-    })
+        id,
+      },
+    });
     if (!document) {
-      return null;
+      throw new NotFoundException(`Document ${id} not found`);
     }
-    await this.prisma.document.update({
+    return this.prisma.document.update({
       where: {
-        id: id,
+        id,
       },
       data: {
         name: updateDocumentDto.name,
-      }
-    })
-    return document;
+      },
+    });
   }
 
   async updatePreview() {

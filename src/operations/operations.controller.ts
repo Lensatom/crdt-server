@@ -1,18 +1,26 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Logger, Param } from '@nestjs/common';
 import { EventPattern, Payload } from '@nestjs/microservices';
 import { CreateOperationDto } from './dto/create-operation.dto';
 import { OperationsService } from './operations.service';
 
 @Controller('operations')
 export class OperationsController {
+  private readonly logger = new Logger(OperationsController.name);
+
   constructor(
     private readonly operationsService: OperationsService
   ) { }
 
   @EventPattern('crdt.operation.created')
   async handleOperationCreated(@Payload() operation: CreateOperationDto) {
-    console.log("operation consumed", operation)
-    this.operationsService.applyOperation(operation)
+    try {
+      await this.operationsService.applyOperation(operation)
+    } catch (error) {
+      this.logger.error(
+        `Failed to apply operation for document ${operation?.documentId}`,
+        error instanceof Error ? error.stack : String(error),
+      )
+    }
   }
 
   @Get("/:documentId")

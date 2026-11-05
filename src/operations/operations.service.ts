@@ -33,15 +33,13 @@ export class OperationsService implements OnModuleInit {
   }
 
   async applyOperation(createOperationDto: CreateOperationDto) {
-    createOperationDto.operations.forEach(async ({ type, orderKey, start, value, metadata }) => {
+    for (const { type, orderKey, start, value, metadata } of createOperationDto.operations) {
       const node = await this.prisma.operation.findFirst({
         where: {
           orderKey,
           documentId: createOperationDto.documentId
         }
       })
-
-      console.log("Found node", node)
 
       if (type === "insert") {
         if (!node) {
@@ -69,27 +67,29 @@ export class OperationsService implements OnModuleInit {
         const valueBeforeEditPoint = node.content.slice(0, start)
         const valueAfterEditPoint = node.content.slice(start, node.content.length)
 
-        await this.prisma.operation.update({
-          where: {
-            id: node.id
-          },
-          data: {
-            content: valueBeforeEditPoint
-          }
-        })
-        await this.prisma.operation.create({
-          data: {
-            orderKey: metadata?.firstNodeOrderKey as string,
-            content: value,
-            documentId: createOperationDto.documentId
-          }
-        })
-        await this.prisma.operation.create({
-          data: {
-            orderKey: metadata?.secondNodeOrderKey as string,
-            content: valueAfterEditPoint,
-            documentId: createOperationDto.documentId
-          }
+        await this.prisma.$transaction(async (tx) => {
+          await tx.operation.update({
+            where: {
+              id: node.id
+            },
+            data: {
+              content: valueBeforeEditPoint
+            }
+          })
+          await tx.operation.create({
+            data: {
+              orderKey: metadata?.firstNodeOrderKey as string,
+              content: value,
+              documentId: createOperationDto.documentId
+            }
+          })
+          await tx.operation.create({
+            data: {
+              orderKey: metadata?.secondNodeOrderKey as string,
+              content: valueAfterEditPoint,
+              documentId: createOperationDto.documentId
+            }
+          })
         })
       } else if (type === "delete") {
         if (!node) throw new Error(`Node not found for order key: ${orderKey}`)
@@ -99,26 +99,28 @@ export class OperationsService implements OnModuleInit {
         const currentNodeValue = node.content.slice(0, startPoint + 1)
         const secondNodeValue = node.content.slice(endPoint)
 
-        await this.prisma.operation.update({
-          where: {
-            id: node.id
-          },
-          data: {
-            content: currentNodeValue
-          }
-        })
-
-        if (secondNodeValue) {
-          await this.prisma.operation.create({
+        await this.prisma.$transaction(async (tx) => {
+          await tx.operation.update({
+            where: {
+              id: node.id
+            },
             data: {
-              orderKey: metadata?.secondOrderKey as string,
-              content: secondNodeValue,
-              documentId: createOperationDto.documentId
+              content: currentNodeValue
             }
           })
-        }
+
+          if (secondNodeValue) {
+            await tx.operation.create({
+              data: {
+                orderKey: metadata?.secondOrderKey as string,
+                content: secondNodeValue,
+                documentId: createOperationDto.documentId
+              }
+            })
+          }
+        })
       }
-    })
+    }
 
     await this.prisma.document.update({
       where: {
