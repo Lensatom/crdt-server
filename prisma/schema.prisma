@@ -22,10 +22,11 @@ model Operation {
 }
 
 model Document {
-  id            String    @id @default(uuid())
-  name          String
-  preview       String?
-  lastVisitedAt DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id             String    @id @default(uuid())
+  name           String
+  preview        String?
+  isPreviewStale Boolean   @default(false)
+  lastVisitedAt  DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 }

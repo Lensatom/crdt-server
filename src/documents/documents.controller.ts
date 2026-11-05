@@ -2,29 +2,35 @@ import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/commo
 import { DocumentsService } from './documents.service';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
+import { Cron, CronExpression } from '@nestjs/schedule';
 
 @Controller('documents')
 export class DocumentsController {
   constructor(private readonly documentsService: DocumentsService) { }
 
   @Post()
-  create(@Body() createDocumentDto: CreateDocumentDto) {
-    return this.documentsService.create(createDocumentDto);
+  createDocument(@Body() createDocumentDto: CreateDocumentDto) {
+    return this.documentsService.createDocument(createDocumentDto);
   }
 
   @Get()
-  findAll() {
-    return this.documentsService.findAll();
+  findAllDocuments() {
+    return this.documentsService.findAllDocuments();
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.documentsService.findOne(id);
+  findDocumentById(@Param('id') id: string) {
+    return this.documentsService.findDocumentById(id);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateDocumentDto: UpdateDocumentDto) {
-    return this.documentsService.update(id, updateDocumentDto);
+  updateDocumentById(@Param('id') id: string, @Body() updateDocumentDto: UpdateDocumentDto) {
+    return this.documentsService.updateDocumentById(id, updateDocumentDto);
+  }
+
+  @Cron(CronExpression.EVERY_10_SECONDS, { waitForCompletion: true })
+  async updatePreview() {
+    return this.documentsService.updatePreview();
   }
 
   // @Delete(':id')

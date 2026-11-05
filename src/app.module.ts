@@ -4,6 +4,7 @@ import { AppService } from './app.service';
 import { DocumentsModule } from './documents/documents.module';
 import { OperationsModule } from './operations/operations.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   controllers: [AppController],
@@ -12,6 +13,7 @@ import { PrismaModule } from './prisma/prisma.module';
     DocumentsModule,
     OperationsModule,
     PrismaModule,
+    ScheduleModule.forRoot(),
   ],
 })
 export class AppModule { }

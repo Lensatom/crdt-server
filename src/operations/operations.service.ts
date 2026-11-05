@@ -119,5 +119,15 @@ export class OperationsService implements OnModuleInit {
         }
       }
     })
+
+    await this.prisma.document.update({
+      where: {
+        id: createOperationDto.documentId
+      },
+      data: {
+        updatedAt: new Date(),
+        isPreviewStale: true
+      }
+    })
   }
 }
