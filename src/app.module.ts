@@ -3,6 +3,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { BugReportsModule } from './bug-reports/bug-reports.module';
 import { DocumentsModule } from './documents/documents.module';
+import { HealthModule } from './health/health.module';
 import { OperationsModule } from './operations/operations.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -13,6 +14,7 @@ import { ScheduleModule } from '@nestjs/schedule';
   imports: [
     BugReportsModule,
     DocumentsModule,
+    HealthModule,
     OperationsModule,
     PrismaModule,
     ScheduleModule.forRoot(),

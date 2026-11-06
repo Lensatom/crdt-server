@@ -55,3 +55,18 @@ export function kafkaClientConfig(clientId?: string): KafkaConfig {
 
   return config;
 }
+
+// Behind a proxy or load balancer (Render, Railway, Fly, nginx...), every request
+// looks like it comes from the proxy. TRUST_PROXY tells Express to read the real
+// client IP from X-Forwarded-For, which the rate limiter needs.
+// Set it to the number of proxies in front of the app (usually 1). Leave it unset
+// when clients connect directly, or they could fake their IP.
+export function trustProxy(): number | undefined {
+  const value = process.env.TRUST_PROXY?.trim();
+  if (!value) return undefined;
+  const hops = Number(value);
+  if (!Number.isInteger(hops) || hops < 0) {
+    throw new Error(`TRUST_PROXY must be a whole number of proxies, got: ${value}`);
+  }
+  return hops;
+}
