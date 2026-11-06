@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { BugReportsController } from './bug-reports.controller';
 import { BugReportsService } from './bug-reports.service';
+import { BugReportNotifierService } from './bug-report-notifier.service';
 
 @Module({
   imports: [
@@ -9,6 +10,6 @@ import { BugReportsService } from './bug-reports.service';
     ThrottlerModule.forRoot([{ ttl: 10 * 60 * 1000, limit: 5 }]),
   ],
   controllers: [BugReportsController],
-  providers: [BugReportsService],
+  providers: [BugReportsService, BugReportNotifierService],
 })
 export class BugReportsModule { }

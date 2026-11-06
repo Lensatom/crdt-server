@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateBugReportDto } from './dto/create-bug-report.dto';
+import { BugReportNotifierService } from './bug-report-notifier.service';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_EMAIL_LENGTH = 254;
@@ -9,9 +10,12 @@ const MAX_DOCUMENT_ID_LENGTH = 100;
 
 @Injectable()
 export class BugReportsService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifier: BugReportNotifierService,
+  ) { }
 
-  createBugReport(createBugReportDto: CreateBugReportDto) {
+  async createBugReport(createBugReportDto: CreateBugReportDto) {
     const email = typeof createBugReportDto?.email === 'string' ? createBugReportDto.email.trim() : '';
     const whatHappened =
       typeof createBugReportDto?.whatHappened === 'string' ? createBugReportDto.whatHappened.trim() : '';
@@ -41,12 +45,17 @@ export class BugReportsService {
       throw new BadRequestException(problems);
     }
 
-    return this.prisma.bugReport.create({
+    const bugReport = await this.prisma.bugReport.create({
       data: {
         email: email || null,
         whatHappened,
         documentId: documentId || null,
       },
     });
+
+    // Not awaited, so the client gets its response without waiting on the mail server.
+    void this.notifier.notify(bugReport);
+
+    return bugReport;
   }
 }

@@ -70,3 +70,45 @@ export function trustProxy(): number | undefined {
   }
   return hops;
 }
+
+// Bug report email notifications, sent over SMTP (Gmail, Resend, SendGrid, Mailgun...).
+// Optional: if SMTP_HOST or BUG_REPORT_NOTIFY_EMAIL is unset, no email is sent.
+// SMTP_HOST / SMTP_PORT:   your provider's SMTP server, e.g. smtp.gmail.com / 465
+// SMTP_SECURE:             "true" for port 465, leave unset for 587 (STARTTLS)
+// SMTP_USER / SMTP_PASS:   SMTP credentials (for Gmail, use an app password)
+// MAIL_FROM:               sender address, defaults to SMTP_USER
+// BUG_REPORT_NOTIFY_EMAIL: where notifications go, comma separated for several
+export type MailConfig = {
+  host: string;
+  port: number;
+  secure: boolean;
+  user?: string;
+  pass?: string;
+  from: string;
+  to: string[];
+};
+
+export function bugReportMailConfig(): MailConfig | null {
+  const host = process.env.SMTP_HOST?.trim();
+  const to = (process.env.BUG_REPORT_NOTIFY_EMAIL ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (!host || !to.length) return null;
+
+  const secure = process.env.SMTP_SECURE === 'true';
+  const portValue = process.env.SMTP_PORT?.trim();
+  const port = portValue ? Number(portValue) : secure ? 465 : 587;
+  if (!Number.isInteger(port) || port <= 0) {
+    throw new Error(`SMTP_PORT must be a port number, got: ${portValue}`);
+  }
+
+  const user = process.env.SMTP_USER?.trim() || undefined;
+  const pass = process.env.SMTP_PASS || undefined;
+  const from = process.env.MAIL_FROM?.trim() || user;
+  if (!from) {
+    throw new Error('MAIL_FROM or SMTP_USER is required when SMTP_HOST is set');
+  }
+
+  return { host, port, secure, user, pass, from, to };
+}
