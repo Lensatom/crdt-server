@@ -2,7 +2,6 @@
 export interface CursorDto {
   orderKey: string;
   index: number;
-  name: string;
   color: string;
 }
 
@@ -15,10 +14,9 @@ export interface CursorUpdatedEvent {
 // Rejects anything malformed, so one bad client can't break rendering for everyone else.
 export function parseCursor(body: unknown): CursorDto | null {
   if (!body || typeof body !== 'object') return null;
-  const { orderKey, index, name, color } = body as Record<string, unknown>;
+  const { orderKey, index, color } = body as Record<string, unknown>;
   if (typeof orderKey !== 'string' || !orderKey || orderKey.length > 256) return null;
   if (typeof index !== 'number' || !Number.isInteger(index) || index < 0) return null;
-  if (typeof name !== 'string' || !name.trim() || name.length > 40) return null;
   if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) return null;
-  return { orderKey, index, name: name.trim(), color };
+  return { orderKey, index, color };
 }
