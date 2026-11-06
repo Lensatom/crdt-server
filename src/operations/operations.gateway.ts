@@ -1,9 +1,12 @@
 import { ConnectedSocket, MessageBody, OnGatewayConnection, OnGatewayDisconnect, SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
 import { Logger } from '@nestjs/common';
 import { Socket } from 'socket.io';
-import { CreateOperationDto } from './dto/create-operation.dto';
+import { CreateOperationAck, CreateOperationDto } from './dto/create-operation.dto';
 import { OperationsService } from './operations.service';
 import { corsOrigins } from '../config/env';
+
+// How long to remember a batch id, so a retried batch isn't applied twice.
+const SEEN_BATCH_TTL_MS = 10 * 60 * 1000;
 
 @WebSocketGateway({
   namespace: "operations",
@@ -14,6 +17,8 @@ import { corsOrigins } from '../config/env';
 export class OperationsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   private readonly logger = new Logger(OperationsGateway.name);
   documents: Record<string, { clients: string[], count: number }> = {};
+  // batchId -> when it was accepted. In memory, so it only dedupes within one server instance.
+  private readonly seenBatches = new Map<string, number>();
 
   constructor(private readonly operationsService: OperationsService) { }
 
@@ -62,18 +67,44 @@ export class OperationsGateway implements OnGatewayConnection, OnGatewayDisconne
   }
 
   @SubscribeMessage('createOperation')
-  create(
+  async create(
     @MessageBody() createOperationDto: CreateOperationDto,
     @ConnectedSocket() client: Socket,
-  ) {
+  ): Promise<CreateOperationAck> {
     const documentId = this.getDocumentId(client)
     if (!documentId || createOperationDto?.documentId !== documentId) {
-      // A socket may only edit the document it connected to.
-      return { msg: 'operation rejected: documentId does not match this connection' };
+      return { ok: false, error: 'documentId does not match this connection', retryable: false };
+    }
+    if (!Array.isArray(createOperationDto.operations)) {
+      return { ok: false, error: 'operations must be an array', retryable: false };
     }
 
-    const newOp = this.operationsService.enqueueOperation(createOperationDto);
+    const { batchId } = createOperationDto
+    // Already accepted: the client missed our reply and retried. Confirm without applying it again.
+    if (batchId && this.seenBatches.has(batchId)) return { ok: true };
+
+    try {
+      await this.operationsService.enqueueOperation(createOperationDto);
+    } catch (error) {
+      this.logger.error(
+        `Failed to enqueue operation for document ${documentId}`,
+        error instanceof Error ? error.stack : String(error),
+      )
+      return { ok: false, error: 'Could not save the operation', retryable: true };
+    }
+
+    if (batchId) this.rememberBatch(batchId);
     client.to(documentId).emit('operationCreated', createOperationDto);
-    return newOp;
+    return { ok: true };
+  }
+
+  private rememberBatch(batchId: string) {
+    const now = Date.now()
+    // Map keeps insertion order, so the oldest entries come first.
+    for (const [id, seenAt] of this.seenBatches) {
+      if (now - seenAt < SEEN_BATCH_TTL_MS) break
+      this.seenBatches.delete(id)
+    }
+    this.seenBatches.set(batchId, now)
   }
 }

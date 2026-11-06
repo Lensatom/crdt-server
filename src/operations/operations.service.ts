@@ -1,8 +1,12 @@
 import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
+import { lastValueFrom, timeout } from 'rxjs';
 import { CreateOperationDto } from './dto/create-operation.dto';
 import { ClientKafka } from '@nestjs/microservices';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from 'generated/prisma/client';
+
+// Kept below the client's 5s ack timeout so the client gets a real answer instead of timing out.
+const ENQUEUE_TIMEOUT_MS = 4000;
 
 @Injectable()
 export class OperationsService implements OnModuleInit {
@@ -27,9 +31,14 @@ export class OperationsService implements OnModuleInit {
     })
   }
 
-  enqueueOperation(createOperationDto: CreateOperationDto) {
-    this.kafka.emit('crdt.operation.created', { key: createOperationDto.documentId, value: createOperationDto });
-    return { msg: 'operation created' };
+  // Resolves once Kafka has accepted the operation, and throws if it doesn't within the timeout.
+  async enqueueOperation(createOperationDto: CreateOperationDto) {
+    await lastValueFrom(
+      this.kafka
+        .emit('crdt.operation.created', { key: createOperationDto.documentId, value: createOperationDto })
+        .pipe(timeout(ENQUEUE_TIMEOUT_MS)),
+      { defaultValue: undefined },
+    );
   }
 
   async applyOperation(createOperationDto: CreateOperationDto) {
