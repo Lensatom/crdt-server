@@ -44,7 +44,7 @@ export class DocumentsService {
         lastVisitedAt: new Date(),
       },
     });
-
+    return document;
   }
 
   async updateDocumentById(id: string, updateDocumentDto: UpdateDocumentDto) {
