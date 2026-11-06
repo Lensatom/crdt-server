@@ -33,7 +33,10 @@ model Document {
 
 model BugReport {
   id           String   @id @default(uuid())
-  email        String
+  email        String?
   whatHappened String
+  documentId   String?
   createdAt    DateTime @default(now())
+
+  @@index([documentId])
 }
