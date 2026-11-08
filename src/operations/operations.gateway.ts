@@ -3,10 +3,10 @@ import { Logger } from '@nestjs/common';
 import { Socket } from 'socket.io';
 import { CreateOperationAck, CreateOperationDto } from './dto/create-operation.dto';
 import { CursorDto, CursorUpdatedEvent, parseCursor } from './dto/cursor.dto';
+import { parsePresence, PresenceDto, PresenceUser } from './dto/presence.dto';
 import { OperationsService } from './operations.service';
 import { corsOrigins } from '../config/env';
 
-// How long to remember a batch id, so a retried batch isn't applied twice.
 const SEEN_BATCH_TTL_MS = 10 * 60 * 1000;
 
 @WebSocketGateway({
@@ -18,10 +18,9 @@ const SEEN_BATCH_TTL_MS = 10 * 60 * 1000;
 export class OperationsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   private readonly logger = new Logger(OperationsGateway.name);
   documents: Record<string, { clients: string[], count: number }> = {};
-  // batchId -> when it was accepted. In memory, so it only dedupes within one server instance.
   private readonly seenBatches = new Map<string, number>();
-  // documentId -> socket id -> that user's latest caret, so people who join can see everyone straight away.
   private readonly cursors = new Map<string, Map<string, CursorDto>>();
+  private readonly presence = new Map<string, Map<string, PresenceDto>>();
 
   constructor(private readonly operationsService: OperationsService) { }
 
@@ -38,7 +37,6 @@ export class OperationsGateway implements OnGatewayConnection, OnGatewayDisconne
       return
     }
 
-    // One Socket.IO room per document, so edits only reach people in that document.
     client.join(documentId)
 
     if (!this.documents[documentId]) {
@@ -50,7 +48,10 @@ export class OperationsGateway implements OnGatewayConnection, OnGatewayDisconne
 
   handleDisconnect(client: Socket) {
     const documentId = this.getDocumentId(client)
-    if (documentId) this.removeCursor(documentId, client)
+    if (documentId) {
+      this.removeCursor(documentId, client)
+      this.removePresence(documentId, client)
+    }
     const document = documentId ? this.documents[documentId] : undefined
     if (!documentId || !document) return
 
@@ -61,13 +62,11 @@ export class OperationsGateway implements OnGatewayConnection, OnGatewayDisconne
     }
   }
 
-  // Cursor positions are short-lived, so they skip Kafka and the database and go straight to the room.
   @SubscribeMessage('cursor:update')
   updateCursor(@MessageBody() body: unknown, @ConnectedSocket() client: Socket) {
     const documentId = this.getDocumentId(client)
     if (!documentId) return
 
-    // `null` hides the caret, e.g. when the user clicks out of the editor.
     if (body === null) {
       this.removeCursor(documentId, client)
       return
@@ -84,11 +83,9 @@ export class OperationsGateway implements OnGatewayConnection, OnGatewayDisconne
     documentCursors.set(client.id, cursor)
 
     const event: CursorUpdatedEvent = { clientId: client.id, cursor }
-    // volatile: if a client is behind, drop old positions instead of queueing them.
     client.to(documentId).volatile.emit('cursor:updated', event)
   }
 
-  // Everyone else's current caret in this document. Clients call it after connecting.
   @SubscribeMessage('cursor:list')
   listCursors(@ConnectedSocket() client: Socket): CursorUpdatedEvent[] {
     const documentId = this.getDocumentId(client)
@@ -107,6 +104,34 @@ export class OperationsGateway implements OnGatewayConnection, OnGatewayDisconne
 
     const event: CursorUpdatedEvent = { clientId: client.id, cursor: null }
     client.to(documentId).emit('cursor:updated', event)
+  }
+
+  @SubscribeMessage('presence:join')
+  joinPresence(@MessageBody() body: unknown, @ConnectedSocket() client: Socket): PresenceUser[] {
+    const documentId = this.getDocumentId(client)
+    const presence = parsePresence(body)
+    if (!documentId || !presence) return []
+
+    let documentPresence = this.presence.get(documentId)
+    if (!documentPresence) {
+      documentPresence = new Map()
+      this.presence.set(documentId, documentPresence)
+    }
+    documentPresence.set(client.id, presence)
+
+    const joined: PresenceUser = { clientId: client.id, ...presence }
+    client.to(documentId).emit('presence:joined', joined)
+
+    return [...documentPresence]
+      .filter(([clientId]) => clientId !== client.id)
+      .map(([clientId, user]) => ({ clientId, ...user }))
+  }
+
+  private removePresence(documentId: string, client: Socket) {
+    const documentPresence = this.presence.get(documentId)
+    if (!documentPresence?.delete(client.id)) return
+    if (documentPresence.size === 0) this.presence.delete(documentId)
+    client.to(documentId).emit('presence:left', { clientId: client.id })
   }
 
   @SubscribeMessage('getUserBuffer')
@@ -132,7 +157,6 @@ export class OperationsGateway implements OnGatewayConnection, OnGatewayDisconne
     }
 
     const { batchId } = createOperationDto
-    // Already accepted: the client missed our reply and retried. Confirm without applying it again.
     if (batchId && this.seenBatches.has(batchId)) return { ok: true };
 
     try {
@@ -152,7 +176,6 @@ export class OperationsGateway implements OnGatewayConnection, OnGatewayDisconne
 
   private rememberBatch(batchId: string) {
     const now = Date.now()
-    // Map keeps insertion order, so the oldest entries come first.
     for (const [id, seenAt] of this.seenBatches) {
       if (now - seenAt < SEEN_BATCH_TTL_MS) break
       this.seenBatches.delete(id)
