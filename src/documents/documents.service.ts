@@ -28,35 +28,15 @@ export class DocumentsService {
   }
 
   async findDocumentById(id: string) {
-    let document;
-
-    await this.prisma.$transaction(async (tx) => {
-      document = await tx.document.findUnique({
-        where: {
-          id,
-        },
-      });
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+    const document = await this.prisma.document.findUnique({
+      where: {
+        id,
+      },
+    });
 
     if (!document) {
       throw new NotFoundException(`Document ${id} not found`);
     }
-    await this.prisma.document.update({
-      where: {
-        id,
-      },
-      data: {
-        lastVisitedAt: new Date(),
-      },
-    })
-    await this.prisma.document.update({
-      where: {
-        id,
-      },
-      data: {
-        lastVisitedAt: new Date(),
-      },
-    });
     return document;
   }
 
